@@ -2,7 +2,7 @@
 
 All notable changes to `rishadblack/wire-modals` are documented in this file.
 
-## 2.0.0 - Unreleased
+## 2.0.0 - 2026-12-25
 
 See [Upgrading from 1.x](readme.md#upgrading-from-1x).
 
