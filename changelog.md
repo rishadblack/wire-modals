@@ -2,6 +2,57 @@
 
 All notable changes to `rishadblack/wire-modals` are documented in this file.
 
+## 2.0.0 - Unreleased
+
+See [Upgrading from 1.x](readme.md#upgrading-from-1x).
+
+### Changed
+
+- **Requires PHP 8.4, Laravel 13 and Livewire 4.4.** 1.x keeps supporting older versions.
+- A trigger for a mounted component calls it directly: one request instead of two.
+- Instances are addressed by their key everywhere. Re-entering, closing or unmounting one of two instances of a component
+  no longer touches the other.
+- `authorizeModalAction()` is asked before the component's `mount()` runs. A refused component is not mounted, and
+  neither its markup nor a snapshot is sent.
+- `#[ModalAction(ability: '...')]` is enforced through `Gate`, with the payload as argument.
+- Only the name Livewire itself uses for a component is accepted; other spellings used to mount a second instance.
+- A component refuses a payload that names another component, and arguments that are not an array are refused instead of
+  causing an error.
+- `isConfirmed` is dropped from payloads unless legacy mode is on.
+- `wire-modals:rejected` carries a fixed `reason` unless `app.debug` is on; the log keeps the full one.
+- A loading trigger gets `aria-disabled` instead of `disabled`.
+- The browser half of legacy mode moved to `resources/js/wire-modals-legacy.js`. `legacy.directive` is gone, and
+  `loadComponent` / `closeComponent` cannot be called on the host while `legacy.events` is off.
+- `Host` is final and its snapshot no longer contains ids and data.
+
+### Added
+
+- Triggers work outside Livewire components, when they are added later, and with Enter and Space on elements that are not
+  buttons.
+- The focus returns to the trigger when its modal closes.
+- The script also works when it loads after Livewire has started. When Bootstrap is missing it says so once and mounts
+  nothing.
+- Translations for the close button (English and Bangla), with the publish tag `wire-modals-lang`.
+- `key` in the detail of `wire-modals:opened` and `wire-modals:hidden`.
+- Browser tests, including one under a strict Content-Security-Policy with Livewire's `csp_safe` build.
+
+### Fixed
+
+- A component was mounted but not shown when its request was combined with one for a mounted component; it appeared later
+  by itself.
+- Closing a modal while it was still opening left it open. Opening it again while it was closing was lost and unmounted
+  the component.
+- Backdrops and the page's scroll lock could stay behind when a modal was removed while open, when an owning modal closed
+  below a sub-modal, when a component was unmounted right after opening, and after `wire:navigate`. Bootstrap's modal
+  instances are now disposed with their elements.
+- Methods such as `bootstrapWizard` can be marked `#[ModalAction]`; only names Livewire really calls are reserved.
+- Keys such as `a.b` and `a:b` no longer collide.
+- `aria-labelledby` no longer points to a title that does not exist.
+
+### Removed
+
+- Livewire 3 support, the `wire-modals:already-mounted` and `wire-modals:unmount` listeners, and `Payload::slug()`.
+
 ## 1.1.1 - 2026-12-25
 
 ### Security

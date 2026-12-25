@@ -5,7 +5,7 @@ description: Use this skill when building on-demand Livewire modal components wi
 
 # Wire Modals Development
 
-`rishadblack/wire-modals` mounts a Livewire component the first time a button is clicked, calls an action on it, keeps it alive while its Bootstrap 5 modal is open, and unmounts it when the modal closes. The component owns its modal markup, so one component can hold an edit modal, an options sub-modal and a delete confirmation. The browser side is one small script (a `wire:modal` directive and two Alpine components); you write no JavaScript.
+`rishadblack/wire-modals` mounts a Livewire component the first time a button is clicked, calls an action on it, keeps it alive while its Bootstrap 5 modal is open, and unmounts it when the modal closes. The component owns its modal markup, so one component can hold an edit modal, an options sub-modal and a delete confirmation. The browser side is one small script; you write no JavaScript.
 
 ## When to Use This Package
 
@@ -14,13 +14,15 @@ description: Use this skill when building on-demand Livewire modal components wi
 
 ## Requirements and Setup
 
-- PHP 8.3+, Laravel 11–13, Livewire 3 or 4 (Alpine comes with Livewire). Bootstrap 5.3 must be loaded as `window.bootstrap`.
-- Import the package script **after** Bootstrap, before Livewire starts:
+- PHP 8.4+, Laravel 13, Livewire 4.4+ (Alpine comes with Livewire). Bootstrap 5.3 must be loaded as `window.bootstrap`.
+- Import the package script once:
 
 ```js
 // resources/js/app.js
-import 'bootstrap';
+import * as bootstrap from 'bootstrap';
 import '../../vendor/rishadblack/wire-modals/resources/js/wire-modals.js';
+
+window.bootstrap = bootstrap;
 ```
 
 - Put the host once in the layout, anywhere in `<body>`:
@@ -179,7 +181,7 @@ Modal props: `id` (required), `title`, `size` (`sm|lg|xl`), `centered`, `scrolla
 
 ## Triggers
 
-Plain attributes on any element. Nothing in the markup is JavaScript.
+Plain attributes on any element, inside or outside a Livewire component. Nothing in the markup is JavaScript.
 
 ```blade
 {{-- default action, one data value --}}
@@ -197,7 +199,7 @@ Plain attributes on any element. Nothing in the markup is JavaScript.
 
 | Attribute | Meaning |
 |---|---|
-| `wire:modal` | Component name, optionally `name@action` |
+| `wire:modal` | Component name exactly as Livewire spells it, optionally `name@action` |
 | `wire:modal.action` | Action; falls back to `@action`, then to `#[ModalAction(default: true)]` |
 | `wire:modal.id` | Delivered as `$data['id']` |
 | `wire:modal.key` | Instance key; different keys mount separate instances |
@@ -212,7 +214,7 @@ Trigger::make('modals.note-edit', 'openNoteModal')->id($row->getKey())->with('fo
 NoteEdit::modalTrigger('noteDelete')->id($row->getKey())->toHtml();
 ```
 
-While the host request runs the element gets `data-wire-modals-loading="true"`, `aria-busy` and `disabled`; a second click is ignored until it settles.
+While the request runs the element gets `data-wire-modals-loading="true"`, `aria-busy` and `aria-disabled`; a second click is ignored until it settles.
 
 To open from PHP: `$this->dispatch('wire-modals:load', payload: ['component' => 'modals.note-edit', 'id' => $id])->to('wire-modals.host');`
 
@@ -220,8 +222,9 @@ To open from PHP: `$this->dispatch('wire-modals:load', payload: ['component' => 
 
 - `modalOpen('X')` shows modal `X`; when `X` closes the component is unmounted.
 - `modalOpen('X', keepComponent: true)` shows `X` without tying the component's lifetime to it (sub-modals).
-- `modalClose('X')` hides `X`. `closeComponent()` unmounts now; open modals are hidden first so Bootstrap cleans up backdrops.
-- A trigger for an already mounted component (same key) **re-enters** it: the action runs on the existing instance. Use this for row buttons and for buttons inside a modal that open another modal of the same component.
+- When the owning modal closes, open sub-modals close with it.
+- `modalClose('X')` hides `X`. `closeComponent()` unmounts this instance now; open modals are hidden first so Bootstrap cleans up backdrops.
+- A trigger for an already mounted component (same key) **re-enters** it: the action runs on the existing instance, in one request. Use this for row buttons and for buttons inside a modal that open another modal of the same component.
 - **Chains (one → two → three):** step one is opened with `modalOpen('StepOneModal')` (owns the component), later steps with `modalOpen('StepTwoModal', keepComponent: true)`; "Back" is `modalClose('StepTwoModal')`; "Finish" is `closeComponent()`, which hides every open modal and unmounts. The package raises each new modal and its backdrop above the open ones and keeps `body.modal-open` while any modal remains.
 - **Across components:** a trigger inside modal A may name component B. B is mounted on top, reports back with `$this->dispatch('event', ...)->to('a.component-name')` and calls `closeComponent()`; A stays mounted with its modal open.
 - One host per layout. It keeps at most `max_mounted` components.
@@ -239,7 +242,10 @@ protected function authorizeModalAction(string $action, array $payload): bool
 }
 ```
 
-- Rejections are soft: the request is ignored, a warning is logged (`log_rejections`) and a `wire-modals:rejected` browser event carries `source`, `action` and `reason`.
+- The hook is asked before `mount()` runs, on a temporary instance that only ran `boot()`, and again on the real one. Decide from the user and `$payload`, never from properties set in `mount()`.
+- `#[ModalAction(ability: 'notes.delete')]` checks a Gate ability first. It receives the payload: `Gate::define('notes.delete', fn (User $user, array $payload) => ...)`.
+- `isConfirmed` is dropped from payloads and would never prove a confirmation. Confirm in a second modal and authorise the action.
+- Rejections are soft: the request is ignored, a warning is logged (`log_rejections`) and a `wire-modals:rejected` browser event carries `source`, `action` and `reason`. The real reason is only sent while `app.debug` is on; otherwise read the log.
 
 ## Configuration
 
@@ -247,8 +253,8 @@ protected function authorizeModalAction(string $action, array $payload): bool
 
 ## Legacy Mode (migrated applications only)
 
-- `legacy.events`: host also answers `loadComponent` / `closeComponent` Livewire events; modals also react to `modalOpen` / `modalClose` browser events and emit `set-tab`.
-- `legacy.directive`: `wire:load:component="{action:'...', component:'...'}"` keeps working (converted to JSON, never evaluated).
+- Import `wire-modals-legacy.js` after `wire-modals.js`: `wire:load:component="{action:'...', component:'...'}"` works (converted to JSON, never evaluated), modals also react to `modalOpen` / `modalClose` browser events and emit `set-tab`.
+- `legacy.events` in the config: the host also answers the `loadComponent` / `closeComponent` Livewire events, and `isConfirmed` reaches actions.
 - `use WithModals, WithLegacyEvents;` answers `onConfirmAlert`, `onCancelAlert` and `alreadyExistsComponent` with the historical `inputAttributes` wrapping.
 
 Do not introduce these in new code.
@@ -272,6 +278,8 @@ Livewire::test('modals.note-edit', ['wireModalsPayload' => ['component' => 'moda
     ->assertDispatched('wire-modals:rejected', action: 'render');
 ```
 
+Re-entry of a mounted component: `->call('callModalAction', ['component' => 'modals.note-edit', 'id' => $other->id])`. `component` must be the name of the component under test.
+
 Note that `component` is a reserved Livewire dispatch parameter, which is why the package's events use `owner`, `target` and `source`.
 
 Browser tests (Pest browser plugin): click the trigger, `waitForText()` for modal content, `assertVisible('#NoteModal')`, close it, then assert `document.querySelectorAll('[data-wire-modals-entry]').length` is `0`, no `.modal-backdrop` remains and `assertNoJavaScriptErrors()`.
@@ -279,8 +287,8 @@ Browser tests (Pest browser plugin): click the trigger, `waitForText()` for moda
 ## Troubleshooting
 
 - Console "No host found": add `<livewire:wire-modals.host />` to the layout.
-- Console "Bootstrap 5 was not found": import Bootstrap before the package script, or set `window.wireModals = { bootstrap: () => yourBootstrap }`.
-- `wire-modals:rejected` in the log: component not registered / without the trait / outside `allowed_components`, or action not callable (add `#[ModalAction]` or rename to `open*Modal`).
+- Console "Bootstrap 5 was not found": put Bootstrap on `window.bootstrap`, or set `window.wireModals = { bootstrap: () => yourBootstrap }`.
+- `wire-modals:rejected` in the log: component not registered / spelled differently / without the trait / outside `allowed_components`, or action not callable (add `#[ModalAction]` or rename to `open*Modal`).
 - Modal never shows: `id` of `<x-wire-modals::modal>` differs from the `modalOpen()` argument.
 - Component vanishes when a secondary modal closes: open it with `keepComponent: true`.
 - Published view stopped working: keep `x-data`, `x-on:wire-modals:*`, `wire:ignore.self` on the modal root and the `data-wire-modals-*` attributes on the host root.
