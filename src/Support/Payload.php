@@ -107,7 +107,7 @@ final class Payload
     }
 
     /**
-     * The array an action method receives (same keys as the historical Sylloo payload).
+     * The array an action method receives (same keys as the historical payload).
      *
      * @return array{id: int|string|null, data: array<string|int, mixed>, action: string|null, component: string, modal: string|null, key: string, isConfirmed?: bool}
      */

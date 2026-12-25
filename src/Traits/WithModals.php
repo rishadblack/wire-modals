@@ -144,6 +144,8 @@ trait WithModals
 
     protected function rejectModalAction(WireModalsException $exception, ?string $action): void
     {
+        $action = $action === null ? null : WireModalsException::printable($action);
+
         if (config('wire-modals.log_rejections', true)) {
             Log::warning('wire-modals: '.$exception->getMessage(), [
                 'component' => $this->getName(),

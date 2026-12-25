@@ -168,3 +168,14 @@ it('mounts and unmounts through the legacy events', function () {
 
     expect($host->get('components'))->toBe([]);
 });
+
+it('keeps a rejected data key from adding lines to the log', function () {
+    Log::shouldReceive('warning')->once()->withArgs(
+        fn (string $message): bool => ! str_contains($message, "\n") && strlen($message) <= 320,
+    );
+
+    Livewire::test('wire-modals.host')->call('load', [
+        'component' => 'modals.note-edit',
+        'data' => ["x\nproduction.ERROR: forged ".str_repeat('a', 5000) => 1],
+    ]);
+});

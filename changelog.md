@@ -10,11 +10,16 @@ All notable changes to `rishadblack/wire-modals` are documented in this file.
   a crafted Livewire request could call them directly on a mounted component and skip the hook. It is now asked for
   direct calls too. **Upgrade if you rely on this hook.** Checks inside the action itself were never affected.
 - When the hook refuses the action a component is mounted for, the component's markup is no longer sent.
+- Text from a rejected request can no longer add lines to the log, and its length is limited.
 
 ### Changed
 
 - The hook is therefore also asked when your own view calls an action, for example `wire:click="openOptionsModal"`.
   `id` is then the first argument when that is a string or number, and the payload is refused when it does not validate.
+
+### Removed
+
+- Internal build notes. Tests and docs are no longer part of the Composer package.
 
 ## 1.1.0 - 2026-11-17
 
@@ -27,7 +32,7 @@ All notable changes to `rishadblack/wire-modals` are documented in this file.
 
 ### Added
 
-- `docs/sylloo-migration-prompt.md`: step-by-step guide for migrating an application with a hand-rolled dynamic
+- A step-by-step guide for migrating an application with a hand-rolled dynamic
   component / modal loader to wire-modals (legacy mode first, then modernisation).
 
 ## 1.0.0 - 2026-10-08

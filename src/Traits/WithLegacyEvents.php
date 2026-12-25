@@ -6,7 +6,7 @@ use Livewire\Attributes\On;
 
 /**
  * Historical event names kept for applications that migrated from a hand-rolled loader
- * (the Sylloo ERP WithDynamicComponent trait). Use it next to WithModals:
+ * (a WithDynamicComponent trait). Use it next to WithModals:
  *
  *     trait WithDynamicComponent { use WithModals, WithLegacyEvents; }
  *
