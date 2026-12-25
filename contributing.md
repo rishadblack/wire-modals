@@ -4,12 +4,23 @@ Contributions are welcome and will be fully credited.
 
 Contributions are accepted via Pull Requests on [Github](https://github.com/rishadblack/wire-modals).
 
-# Things you could do
-If you want to contribute but do not know where to start, this list provides some starting points.
-- Add license text
-- Remove rewriteRules.php
-- Set up TravisCI, StyleCI, ScrutinizerCI
-- Write a comprehensive ReadMe
+## Setup
+
+PHP 8.4 and Node 24 are enough; no application is needed.
+
+```bash
+composer install
+npm install
+npx playwright install chromium
+```
+
+```bash
+composer check          # code style, static analysis and feature tests
+composer test:browser   # builds tests/Browser/app.js, then runs the browser tests
+```
+
+Rebuild with `npm run build:test` after changing anything in `resources/js`. Playwright is pinned to 1.65 because the
+server of 1.66.1 stops when its input closes, which is how Pest starts it.
 
 ## Pull Requests
 
