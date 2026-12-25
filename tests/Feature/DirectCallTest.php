@@ -88,3 +88,11 @@ it('refuses an argument of the wrong kind instead of failing', function (mixed $
         ->assertSet('calls', [])
         ->assertDispatched('wire-modals:rejected');
 })->with(['text', 7, null]);
+
+it('refuses a confirmation flag in a direct call unless legacy events are on', function (bool $legacy) {
+    config()->set('wire-modals.legacy.events', $legacy);
+
+    $calls = Livewire::test(NoteEdit::class)->call('noteDelete', ['id' => '7', 'isConfirmed' => true])->get('calls');
+
+    expect($calls)->toHaveCount($legacy ? 1 : 0);
+})->with([true, false]);

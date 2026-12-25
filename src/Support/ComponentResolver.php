@@ -5,6 +5,7 @@ namespace Rishadblack\WireModals\Support;
 use Illuminate\Support\Str;
 use Livewire\Factory\Factory;
 use Livewire\Finder\Finder;
+use ReflectionClass;
 use Rishadblack\WireModals\Exceptions\ComponentNotAllowedException;
 use Rishadblack\WireModals\Traits\WithModals;
 use Throwable;
@@ -46,7 +47,8 @@ final class ComponentResolver
             return null;
         }
 
-        return class_exists($class) ? $class : null;
+        // PHP finds a class under any spelling of its name; reflection knows the real one.
+        return class_exists($class) ? (new ReflectionClass($class))->getName() : null;
     }
 
     /**
@@ -64,7 +66,7 @@ final class ComponentResolver
         $class = $finder->resolveClassComponentClassName($component);
 
         if ($class !== null) {
-            return (string) $finder->normalizeName($class);
+            return (string) $finder->normalizeName((new ReflectionClass($class))->getName());
         }
 
         return $this->canonicalViewName($component);

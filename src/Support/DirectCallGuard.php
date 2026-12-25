@@ -75,6 +75,11 @@ final class DirectCallGuard
             default => [],
         };
 
+        // Triggers have it removed from their payload, but here the action gets the argument as it was sent.
+        if (! empty($raw['isConfirmed']) && ! config('wire-modals.legacy.events', false)) {
+            return InvalidPayloadException::invalid('isConfirmed', 'cannot be set by the browser');
+        }
+
         try {
             $payload = Payload::fromClient(['component' => $component->getName(), 'action' => $action] + $raw)->toArray();
 

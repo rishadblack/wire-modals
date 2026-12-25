@@ -18,7 +18,7 @@ See [Upgrading from 1.x](readme.md#upgrading-from-1x).
 - Only the name Livewire itself uses for a component is accepted; other spellings used to mount a second instance.
 - A component refuses a payload that names another component, and arguments that are not an array are refused instead of
   causing an error.
-- `isConfirmed` is dropped from payloads unless legacy mode is on.
+- `isConfirmed` is dropped from payloads unless legacy mode is on, and refused in a direct call to an action.
 - `wire-modals:rejected` carries a fixed `reason` unless `app.debug` is on; the log keeps the full one.
 - A loading trigger gets `aria-disabled` instead of `disabled`.
 - The browser half of legacy mode moved to `resources/js/wire-modals-legacy.js`. `legacy.directive` is gone, and
