@@ -33,7 +33,11 @@ it('rejects the shorthand when an explicit action is also given', function () {
     Payload::fromClient(['component' => 'notes.note-edit@noteDelete', 'action' => 'openNoteModal']);
 })->throws(InvalidPayloadException::class, '[component] contains');
 
-it('keeps isConfirmed and drops unknown keys', function () {
+it('keeps isConfirmed in legacy mode only and drops unknown keys', function () {
+    expect(Payload::fromClient(['component' => 'notes.note-edit', 'isConfirmed' => true])->toArray())->not->toHaveKey('isConfirmed');
+
+    config()->set('wire-modals.legacy.events', true);
+
     $payload = Payload::fromClient(['component' => 'notes.note-edit', 'isConfirmed' => true, 'extra' => 'x', 'inputAttributes' => []]);
 
     expect($payload->toArray())->toHaveKey('isConfirmed', true)
@@ -41,10 +45,10 @@ it('keeps isConfirmed and drops unknown keys', function () {
         ->not->toHaveKey('inputAttributes');
 });
 
-it('uses a custom key and slugs it for the DOM', function () {
+it('uses a custom key', function () {
     $payload = Payload::fromClient(['component' => 'notes.note-edit', 'key' => 'orders:2']);
 
-    expect($payload->key)->toBe('orders:2')->and($payload->slug())->toBe('orders-2');
+    expect($payload->key)->toBe('orders:2');
 });
 
 it('casts an integer id and treats an empty id as null', function () {
@@ -76,6 +80,10 @@ it('rejects invalid input', function (array $raw, string $message) {
     'component ending with a separator' => [['component' => 'notes.'], 'malformed'],
     'non string action' => [['component' => 'c', 'action' => ['x']], '[action] must be a string'],
 ]);
+
+it('rejects anything but an array', function (mixed $raw) {
+    Payload::fromClient($raw);
+})->with(['text', 1, null, true])->throws(InvalidPayloadException::class, 'not an array');
 
 it('rejects data larger than the configured byte limit', function () {
     config()->set('wire-modals.max_payload_bytes', 20);

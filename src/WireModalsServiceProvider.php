@@ -19,6 +19,8 @@ class WireModalsServiceProvider extends ServiceProvider
     {
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'wire-modals');
 
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'wire-modals');
+
         Blade::componentNamespace('Rishadblack\\WireModals\\View\\Components', 'wire-modals');
 
         Livewire::component((string) config('wire-modals.host_component', 'wire-modals.host'), Host::class);
@@ -33,6 +35,10 @@ class WireModalsServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../resources/views' => resource_path('views/vendor/wire-modals'),
             ], 'wire-modals-views');
+
+            $this->publishes([
+                __DIR__.'/../resources/lang' => $this->app->langPath('vendor/wire-modals'),
+            ], 'wire-modals-lang');
         }
     }
 }

@@ -3,6 +3,8 @@
 namespace Rishadblack\WireModals\Support;
 
 use Illuminate\Support\Str;
+use Livewire\Factory\Factory;
+use Livewire\Finder\Finder;
 use Rishadblack\WireModals\Exceptions\ComponentNotAllowedException;
 use Rishadblack\WireModals\Traits\WithModals;
 use Throwable;
@@ -39,28 +41,33 @@ final class ComponentResolver
     public function classFor(string $component): ?string
     {
         try {
-            $registry = 'Livewire\\Mechanisms\\ComponentRegistry';
-
-            if (class_exists($registry)) {
-                // Livewire 3
-                /** @var object $instance */
-                $instance = app($registry);
-
-                $class = $instance->getClass($component);
-            } elseif (app()->bound('livewire.factory')) {
-                // Livewire 4
-                /** @var object $factory */
-                $factory = app('livewire.factory');
-
-                $class = $factory->resolveComponentClass($component);
-            } else {
-                return null;
-            }
+            $class = $this->factory()->resolveComponentClass($component);
         } catch (Throwable) {
             return null;
         }
 
-        return is_string($class) && class_exists($class) ? $class : null;
+        return class_exists($class) ? $class : null;
+    }
+
+    /**
+     * The one name Livewire uses for the class behind a component name. Livewire also finds a class by other
+     * spellings ("notes.noteEdit", "notes.note--edit"), and a class name when those are allowed.
+     */
+    public function canonicalName(string $component): string
+    {
+        $finder = $this->finder();
+
+        if (str_contains($component, '\\')) {
+            return (string) $finder->normalizeName($component);
+        }
+
+        $class = $finder->resolveClassComponentClassName($component);
+
+        if ($class !== null) {
+            return (string) $finder->normalizeName($class);
+        }
+
+        return $this->canonicalViewName($component);
     }
 
     /**
@@ -84,10 +91,48 @@ final class ComponentResolver
             throw ComponentNotAllowedException::unknown($component);
         }
 
+        $canonical = $this->canonicalName($component);
+
+        if ($canonical !== $component && ! str_contains($component, '\\')) {
+            throw ComponentNotAllowedException::notCanonical($component, $canonical);
+        }
+
         if (! in_array(WithModals::class, class_uses_recursive($class), true)) {
             throw ComponentNotAllowedException::missingTrait($component);
         }
 
         return $class;
+    }
+
+    /**
+     * Single-file and multi-file components are found by path. On a file system that ignores case the path is the
+     * only place that shows the real spelling.
+     */
+    private function canonicalViewName(string $component): string
+    {
+        $finder = $this->finder();
+        $path = $finder->resolveSingleFileComponentPath($component) ?? $finder->resolveMultiFileComponentPath($component);
+        $relative = str_replace('.', '/', Str::after($component, '::'));
+
+        // Livewire marks these files with a lightning emoji, with or without a variation selector.
+        $real = preg_replace('/\x{26A1}[\x{FE0E}\x{FE0F}]?/u', '', str_replace('\\', '/', (string) realpath((string) $path)));
+        $position = strripos((string) $real, $relative);
+
+        if ($position === false) {
+            return $component;
+        }
+
+        // The view was found under this name, so apart from the case it is the same.
+        return substr($component, 0, -strlen($relative)).str_replace('/', '.', substr((string) $real, $position, strlen($relative)));
+    }
+
+    private function factory(): Factory
+    {
+        return app('livewire.factory');
+    }
+
+    private function finder(): Finder
+    {
+        return app('livewire.finder');
     }
 }

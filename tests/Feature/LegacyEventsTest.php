@@ -3,6 +3,8 @@
 use Livewire\Livewire;
 
 it('runs the action again when a confirm alert is answered', function () {
+    config()->set('wire-modals.legacy.events', true);
+
     Livewire::test('legacy.note-edit')
         ->dispatch('onConfirmAlert', data: ['inputAttributes' => ['component' => 'legacy.note-edit', 'action' => 'noteDelete', 'id' => 7, 'isConfirmed' => true]])
         ->assertSet('title', 'Deleted 7')
@@ -32,3 +34,14 @@ it('answers the historical alreadyExistsComponent event', function () {
         ->dispatch('alreadyExistsComponent', data: ['component' => 'legacy.note-edit', 'action' => 'openNoteModal', 'id' => 5])
         ->assertSet('note_id', 5);
 });
+
+it('drops isConfirmed while legacy mode is off', function () {
+    Livewire::test('legacy.note-edit')
+        ->dispatch('onConfirmAlert', data: ['inputAttributes' => ['component' => 'legacy.note-edit', 'action' => 'noteDelete', 'id' => 7, 'isConfirmed' => true]])
+        ->assertSet('title', '')
+        ->assertNotDispatched('wire-modals:dispose');
+});
+
+it('refuses a payload that is not an array', function (string $method) {
+    Livewire::test('legacy.note-edit')->call($method, 'text')->assertSet('calls', []);
+})->with(['onConfirmAlert', 'onCancelAlert', 'alreadyExistsComponent']);

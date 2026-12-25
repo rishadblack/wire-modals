@@ -31,9 +31,9 @@ it('passes the canonical payload array to the action', function () {
     ]);
 });
 
-it('re-runs an action when the host says it is already mounted', function () {
+it('re-runs an action when the browser calls the mounted instance', function () {
     Livewire::test('notes.note-edit', ['wireModalsPayload' => ['component' => 'notes.note-edit', 'id' => 1]])
-        ->dispatch('wire-modals:already-mounted', payload: ['component' => 'notes.note-edit', 'action' => 'openNoteModal', 'id' => 2])
+        ->call('callModalAction', ['component' => 'notes.note-edit', 'action' => 'openNoteModal', 'id' => 2])
         ->assertSet('note_id', 2)
         ->assertDispatched('wire-modals:open', modal: 'NoteModal', owner: 'notes.note-edit');
 });
@@ -79,7 +79,7 @@ it('does not dispose itself when a re-entry action is refused', function () {
     NoteEdit::$denyActions = ['openNoteModal'];
 
     Livewire::test('notes.note-edit')
-        ->dispatch('wire-modals:already-mounted', payload: ['component' => 'notes.note-edit', 'action' => 'openNoteModal'])
+        ->call('callModalAction', ['component' => 'notes.note-edit', 'action' => 'openNoteModal'])
         ->assertDispatched('wire-modals:rejected')
         ->assertNotDispatched('wire-modals:dispose');
 });
@@ -128,7 +128,31 @@ it('closes a modal and disposes the component', function () {
 });
 
 it('runs a confirmed delete and disposes itself', function () {
+    config()->set('wire-modals.legacy.events', true);
+
     Livewire::test('notes.note-edit', ['wireModalsPayload' => ['component' => 'notes.note-edit', 'action' => 'noteDelete', 'id' => 7, 'isConfirmed' => true]])
         ->assertSet('title', 'Deleted 7')
         ->assertDispatched('wire-modals:dispose', target: 'notes.note-edit');
+});
+
+it('refuses a payload that names another component', function () {
+    Livewire::test('notes.note-edit')
+        ->call('callModalAction', ['component' => 'tags.tag-edit', 'action' => 'openNoteModal', 'id' => 1])
+        ->assertSet('calls', [])
+        ->assertDispatched('wire-modals:rejected');
+});
+
+it('refuses a re-entry payload that is not an array', function (mixed $payload) {
+    Livewire::test('notes.note-edit')
+        ->call('callModalAction', $payload)
+        ->assertSet('calls', [])
+        ->assertDispatched('wire-modals:rejected');
+})->with(['text', 1, null]);
+
+it('tells the browser why it refused only in debug mode', function () {
+    config()->set('app.debug', false);
+
+    Livewire::test('notes.note-edit')
+        ->call('callModalAction', ['component' => 'notes.note-edit', 'action' => 'notAnAction'])
+        ->assertDispatched('wire-modals:rejected', reason: 'The request was refused.');
 });

@@ -81,3 +81,10 @@ it('sends no markup for a component whose action is refused on mount', function 
         ->assertDontSeeHtml('NoteModal"')
         ->assertDispatched('wire-modals:dispose');
 });
+
+it('refuses an argument of the wrong kind instead of failing', function (mixed $argument) {
+    Livewire::test(NoteEdit::class)
+        ->call('noteDelete', $argument)
+        ->assertSet('calls', [])
+        ->assertDispatched('wire-modals:rejected');
+})->with(['text', 7, null]);

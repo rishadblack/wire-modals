@@ -30,16 +30,23 @@ final class ActionResolver
     private static array $defaultCache = [];
 
     /**
-     * Lifecycle and rendering methods a component may declare itself; never callable.
+     * Methods Livewire calls by itself when a component declares them; never callable.
      *
      * @var array<int, string>
      */
-    private const RESERVED_METHODS = ['render', 'mount', 'boot', 'booted', 'hydrate', 'dehydrate', 'updating', 'updated', 'rendering', 'rendered', 'exception', 'placeholder'];
+    private const RESERVED_METHODS = ['render', 'with', 'placeholder', 'scriptsrc', ...self::HOOKS];
 
     /**
+     * Livewire also calls these hooks for every trait, as hook + trait name.
+     *
      * @var array<int, string>
      */
-    private const RESERVED_PREFIXES = ['hydrate', 'dehydrate', 'updating', 'updated', 'mount', 'boot'];
+    private const HOOKS = ['boot', 'booted', 'initialize', 'mount', 'hydrate', 'dehydrate', 'updating', 'updated', 'rendering', 'rendered', 'exception', 'call'];
+
+    /**
+     * And these for every property, as hook + property name.
+     */
+    private const PROPERTY_HOOK = '/^(hydrate|dehydrate|updating|updated)[A-Z0-9_]/';
 
     /**
      * @param  array<int, string>  $patterns
@@ -86,14 +93,8 @@ final class ActionResolver
         $canonical = $method->getName();
         $name = strtolower($canonical);
 
-        if (isset($this->deniedMethods($component)[$name]) || in_array($name, self::RESERVED_METHODS, true)) {
+        if (isset($this->deniedMethods($component)[$name]) || preg_match(self::PROPERTY_HOOK, $canonical) === 1) {
             return null;
-        }
-
-        foreach (self::RESERVED_PREFIXES as $prefix) {
-            if (str_starts_with($name, $prefix)) {
-                return null;
-            }
         }
 
         if ($this->attributeFor($method) !== null) {
@@ -133,8 +134,8 @@ final class ActionResolver
     }
 
     /**
-     * Lower-cased names of every method that can never be an action: everything Livewire's
-     * base component exposes, everything from Livewire's own traits, and this package's traits.
+     * Lower-cased names of every method that can never be an action: Livewire's hooks, everything its base
+     * component exposes, everything from Livewire's own traits, and this package's traits.
      *
      * @return array<string, true>
      */
@@ -146,13 +147,17 @@ final class ActionResolver
             return self::$deniedCache[$class];
         }
 
-        $denied = [];
+        $denied = array_fill_keys(self::RESERVED_METHODS, true);
 
         foreach ((new ReflectionClass(Component::class))->getMethods() as $method) {
             $denied[strtolower($method->getName())] = true;
         }
 
         foreach (class_uses_recursive($component) as $trait) {
+            foreach (self::HOOKS as $hook) {
+                $denied[$hook.strtolower(class_basename($trait))] = true;
+            }
+
             if (! str_starts_with($trait, 'Livewire\\') && ! in_array($trait, [WithModals::class, WithLegacyEvents::class], true)) {
                 continue;
             }

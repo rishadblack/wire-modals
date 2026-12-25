@@ -1,8 +1,16 @@
 <?php
 
+use Livewire\Component;
+use Rishadblack\WireModals\Attributes\ModalAction;
 use Rishadblack\WireModals\Support\ActionResolver;
 use Rishadblack\WireModals\Tests\Fixtures\NoteEdit;
 use Rishadblack\WireModals\Tests\Fixtures\TagEdit;
+use Rishadblack\WireModals\Traits\WithModals;
+
+trait BootsThings
+{
+    public function bootBootsThings(): void {}
+}
 
 it('allows methods matching the configured patterns', function () {
     expect(ActionResolver::make()->allows(new TagEdit, 'openTagModal'))->toBeTrue();
@@ -65,4 +73,39 @@ it('finds the default action', function () {
 
     expect($resolver->defaultAction(new NoteEdit))->toBe('openNoteModal')
         ->and($resolver->defaultAction(new TagEdit))->toBeNull();
+});
+
+it('reserves the names of real hooks only', function () {
+    config()->set('wire-modals.action_patterns', ['*']);
+
+    $component = new class extends Component
+    {
+        use BootsThings, WithModals;
+
+        public string $title = '';
+
+        #[ModalAction]
+        public function bootstrapWizard(): void {}
+
+        #[ModalAction]
+        public function mountainView(): void {}
+
+        #[ModalAction]
+        public function boot(): void {}
+
+        #[ModalAction]
+        public function updatedTitle(): void {}
+
+        #[ModalAction]
+        public function call(): void {}
+    };
+
+    $resolver = ActionResolver::make();
+
+    expect($resolver->allows($component, 'bootstrapWizard'))->toBeTrue()
+        ->and($resolver->allows($component, 'mountainView'))->toBeTrue()
+        ->and($resolver->allows($component, 'boot'))->toBeFalse()
+        ->and($resolver->allows($component, 'bootBootsThings'))->toBeFalse()
+        ->and($resolver->allows($component, 'updatedTitle'))->toBeFalse()
+        ->and($resolver->allows($component, 'call'))->toBeFalse();
 });

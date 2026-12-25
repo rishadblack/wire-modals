@@ -21,7 +21,8 @@ it('registers the Blade component namespace', function () {
     expect($html)->toContain('id="DemoModal"')->toContain('modal-body');
 });
 
-it('publishes config and views', function () {
+it('publishes config, views and translations', function () {
     expect(ServiceProvider::pathsToPublish(WireModalsServiceProvider::class, 'wire-modals-config'))->not->toBeEmpty()
-        ->and(ServiceProvider::pathsToPublish(WireModalsServiceProvider::class, 'wire-modals-views'))->not->toBeEmpty();
+        ->and(ServiceProvider::pathsToPublish(WireModalsServiceProvider::class, 'wire-modals-views'))->not->toBeEmpty()
+        ->and(ServiceProvider::pathsToPublish(WireModalsServiceProvider::class, 'wire-modals-lang'))->not->toBeEmpty();
 });

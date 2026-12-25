@@ -3,9 +3,10 @@
 namespace Rishadblack\WireModals\Traits;
 
 use Illuminate\Support\Facades\Log;
-use Livewire\Attributes\On;
 use Rishadblack\WireModals\Exceptions\ActionNotAllowedException;
+use Rishadblack\WireModals\Exceptions\InvalidPayloadException;
 use Rishadblack\WireModals\Exceptions\WireModalsException;
+use Rishadblack\WireModals\Support\ActionAuthorizer;
 use Rishadblack\WireModals\Support\ActionResolver;
 use Rishadblack\WireModals\Support\Payload;
 use Rishadblack\WireModals\Support\Trigger;
@@ -25,7 +26,8 @@ trait WithModals
     protected static array $wireModalsComponentNames = [];
 
     /**
-     * Livewire mount hook: the host passes the trigger payload as a mount parameter.
+     * Livewire mount hook: the host passes the trigger payload as a mount parameter. The host has already asked
+     * whether the action is allowed; this asks again for components that something else mounts with a payload.
      *
      * @param  array<string|int, mixed>  $wireModalsPayload
      */
@@ -46,12 +48,9 @@ trait WithModals
     }
 
     /**
-     * Re-entry: the host forwards a payload to an instance that is already mounted.
-     *
-     * @param  array<string|int, mixed>  $payload
+     * Re-entry: the browser calls this on the mounted instance when a trigger names its key.
      */
-    #[On('wire-modals:already-mounted')]
-    public function onWireModalsAlreadyMounted(array $payload = []): void
+    public function callModalAction(mixed $payload = null): void
     {
         $this->runModalAction($payload);
     }
@@ -72,8 +71,8 @@ trait WithModals
     }
 
     /**
-     * Ask the host to unmount this component (or another one by name). Open modals of that
-     * component are hidden first so Bootstrap can clean up.
+     * Ask the host to unmount this instance, or every instance of another component by name, or one by its key.
+     * Their open modals are hidden first so Bootstrap can clean up.
      */
     public function closeComponent(?string $component = null): void
     {
@@ -91,15 +90,18 @@ trait WithModals
     /**
      * Validate a payload, resolve and authorise its action, then call it.
      *
-     * @param  array<string|int, mixed>  $payload
      * @return bool Whether the action was called
      */
-    protected function runModalAction(array $payload): bool
+    protected function runModalAction(mixed $payload): bool
     {
-        $requested = is_string($payload['action'] ?? null) ? $payload['action'] : null;
+        $requested = is_array($payload) && is_string($payload['action'] ?? null) ? $payload['action'] : null;
 
         try {
             $validated = Payload::fromClient($payload);
+
+            if ($validated->component !== $this->getName()) {
+                throw InvalidPayloadException::wrongReceiver($validated->component, $this->getName());
+            }
 
             $resolver = ActionResolver::make();
 
@@ -118,9 +120,7 @@ trait WithModals
 
             $arguments = $validated->withAction($action)->toArray();
 
-            if (! $this->authorizeModalAction($action, $arguments)) {
-                throw ActionNotAllowedException::unauthorized($action, $validated->component);
-            }
+            ActionAuthorizer::assertAllowed($this, $action, $arguments);
         } catch (WireModalsException $exception) {
             $this->rejectModalAction($exception, $requested);
 
@@ -134,6 +134,8 @@ trait WithModals
 
     /**
      * Hook for the application's permission checks. Return false to refuse the call.
+     *
+     * It is asked before mount() runs, so decide from the user and the payload, not from properties mount() sets.
      *
      * @param  array{id: int|string|null, data: array<string|int, mixed>, action: string|null, component: string, modal: string|null, key: string, isConfirmed?: bool}  $payload
      */
@@ -153,7 +155,7 @@ trait WithModals
             ]);
         }
 
-        $this->dispatch('wire-modals:rejected', source: $this->getName(), action: $action, reason: $exception->getMessage());
+        $this->dispatch('wire-modals:rejected', source: $this->getName(), action: $action, reason: $exception->browserReason());
     }
 
     protected static function wireModalsComponentName(): string

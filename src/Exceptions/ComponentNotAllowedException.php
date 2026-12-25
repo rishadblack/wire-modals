@@ -19,6 +19,11 @@ final class ComponentNotAllowedException extends WireModalsException
         return new self("Component [{$component}] is not a registered Livewire component.");
     }
 
+    public static function notCanonical(string $component, string $canonical): self
+    {
+        return new self("Component [{$component}] is another spelling of [{$canonical}]; only that name is accepted.");
+    }
+
     public static function missingTrait(string $component): self
     {
         return new self("Component [{$component}] does not use the WithModals trait.");

@@ -19,6 +19,15 @@ abstract class WireModalsException extends RuntimeException
     }
 
     /**
+     * What the browser is told. The full reason names components and settings, so it stays in the log unless the
+     * application runs in debug mode.
+     */
+    public function browserReason(): string
+    {
+        return config('app.debug') ? $this->getMessage() : 'The request was refused.';
+    }
+
+    /**
      * Untrusted text made safe for a log line: no control characters, limited length.
      */
     public static function printable(string $value, int $length = 120): string

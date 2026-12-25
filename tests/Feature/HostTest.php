@@ -1,7 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Log;
+use Livewire\Exceptions\MethodNotFoundException;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Rishadblack\WireModals\Http\Livewire\Host;
 
@@ -18,22 +20,20 @@ it('mounts the component with the payload on first load', function () {
         ->assertNotDispatched('wire-modals:rejected');
 
     expect($host->get('components'))->toHaveKey('notes.note-edit')
-        ->and($host->get('components')['notes.note-edit']['id'])->toBe(7);
+        ->and($host->get('components')['notes.note-edit']['component'])->toBe('notes.note-edit');
 });
 
 it('renders the host root with its runtime settings', function () {
     Livewire::test(Host::class)
         ->assertSeeHtml('data-wire-modals-host')
-        ->assertSeeHtml('x-data="wireModalsHost"')
-        ->assertSeeHtml('data-wire-modals-legacy-events="false"')
         ->assertSeeHtml('data-wire-modals-data-exclusions="bs-,wire-modals-"');
 });
 
-it('forwards the payload to the mounted instance on a second load', function () {
+it('sends the browser to the mounted instance on a second load', function () {
     $host = Livewire::test(Host::class)
         ->call('load', notePayload())
         ->call('load', notePayload(['id' => 8]))
-        ->assertDispatchedTo('notes.note-edit', 'wire-modals:already-mounted');
+        ->assertDispatched('wire-modals:reenter', fn (string $name, array $params) => $params['payload']['id'] === 8 && $params['payload']['key'] === 'notes.note-edit');
 
     expect($host->get('components'))->toHaveCount(1);
 });
@@ -46,17 +46,17 @@ it('mounts a second instance when the key differs', function () {
     expect($host->get('components'))->toHaveKeys(['notes.note-edit', 'second']);
 
     // Livewire only re-sends the HTML of children mounted in this request.
-    $host->assertSee('Note 9')->assertSeeHtml('wire-modals-notes-note-edit')->assertSeeHtml('wire-modals-second');
+    $host->assertSee('Note 9')->assertSeeHtml('data-wire-modals-entry="notes.note-edit"')->assertSeeHtml('data-wire-modals-entry="second"');
 });
 
-it('unmounts every entry of a component', function () {
+it('unmounts one entry by its key', function () {
     $host = Livewire::test(Host::class)
         ->call('load', notePayload())
         ->call('load', notePayload(['key' => 'second']))
         ->call('load', ['component' => 'tags.tag-edit', 'action' => 'openTagModal', 'id' => 1])
         ->call('unmount', 'notes.note-edit');
 
-    expect($host->get('components'))->toHaveCount(1)->toHaveKey('tags.tag-edit');
+    expect($host->get('components'))->toHaveCount(2)->toHaveKeys(['second', 'tags.tag-edit']);
 
     $host->assertDontSee('Note 7');
 });
@@ -164,7 +164,7 @@ it('mounts and unmounts through the legacy events', function () {
 
     expect($host->get('components'))->toHaveKey('notes.note-edit');
 
-    $host->dispatch('closeComponent', 'notes.note-edit');
+    $host->call('load', notePayload(['key' => 'second']))->dispatch('closeComponent', 'notes.note-edit');
 
     expect($host->get('components'))->toBe([]);
 });
@@ -178,4 +178,131 @@ it('keeps a rejected data key from adding lines to the log', function () {
         'component' => 'modals.note-edit',
         'data' => ["x\nproduction.ERROR: forged ".str_repeat('a', 5000) => 1],
     ]);
+});
+
+/** Run several calls in one request, as Livewire does with calls that were queued behind another request. */
+function inOneRequest(Testable $host, array ...$calls): array
+{
+    [$snapshot, $effects] = app('livewire')->update($host->snapshot, [], array_map(
+        fn (array $call): array => ['method' => array_shift($call), 'params' => $call],
+        $calls,
+    ));
+
+    return [array_keys($snapshot['data']['components'][0]), $effects['html'] ?? null];
+}
+
+it('renders when any call of the request changed the list, in any order', function (array ...$calls) {
+    $host = Livewire::test(Host::class)->call('load', notePayload());
+
+    [$keys, $html] = inOneRequest($host, ...$calls);
+
+    expect($keys)->toContain('tags.tag-edit')->and($html)->toContain('TagModal');
+})->with([
+    'new, then mounted' => [['load', ['component' => 'tags.tag-edit', 'action' => 'openTagModal']], ['load', notePayload(['id' => 8])]],
+    'mounted, then new' => [['load', notePayload(['id' => 8])], ['load', ['component' => 'tags.tag-edit', 'action' => 'openTagModal']]],
+    'new, then refused' => [['load', ['component' => 'tags.tag-edit', 'action' => 'openTagModal']], ['load', ['component' => 'missing']]],
+    'new, then unknown unmount' => [['load', ['component' => 'tags.tag-edit', 'action' => 'openTagModal']], ['unmount', 'missing']],
+]);
+
+it('does not render when nothing changed', function () {
+    $host = Livewire::test(Host::class)->call('load', notePayload());
+
+    [, $html] = inOneRequest($host, ['load', notePayload(['id' => 8])], ['unmount', 'missing'], ['load', 'text']);
+
+    expect($html)->toBeNull();
+});
+
+it('mounts a fresh component for a key that is unmounted and loaded in one request', function () {
+    $host = Livewire::test(Host::class)->call('load', notePayload());
+
+    [$keys, $html] = inOneRequest($host, ['unmount', 'notes.note-edit'], ['load', notePayload(['id' => 8])]);
+
+    expect($keys)->toBe(['notes.note-edit'])->and($html)->toContain('Note 8');
+});
+
+it('keeps only names in the snapshot', function () {
+    $host = Livewire::test(Host::class)->call('load', notePayload(['id' => 'record-key', 'data' => ['folder' => 'secret-folder']]));
+
+    expect($host->html())->toContain('secret-folder')
+        ->and(json_encode($host->snapshot))->not->toContain('record-key')->not->toContain('secret-folder');
+});
+
+it('does not mount an entry that the browser reports as missing', function () {
+    $host = Livewire::test(Host::class)->call('load', notePayload());
+
+    $snapshot = $host->snapshot;
+    $snapshot['memo']['children'] = [];
+
+    [$snapshot, $effects] = app('livewire')->update($snapshot, [], []);
+
+    expect($effects['html'])->not->toContain('NoteModal')
+        ->and($snapshot['data']['components'][0])->toBe([]);
+});
+
+it('refuses another spelling of a component name', function (string $name) {
+    // Found by Livewire through its class namespace, like the components of an application.
+    app('livewire.finder')->addLocation(classNamespace: 'Rishadblack\\WireModals\\Tests\\Fixtures\\Located');
+
+    $host = Livewire::test(Host::class)->call('load', ['component' => $name, 'action' => 'openRecordModal'])
+        ->assertDispatched('wire-modals:rejected', fn (string $event, array $params) => str_contains($params['reason'], 'spelling of [record-edit]'));
+
+    expect($host->get('components'))->toBe([]);
+})->with(['Record-edit', 'recordEdit', 'record--edit', 'record_edit']);
+
+it('refuses a key that another component uses', function () {
+    Livewire::test(Host::class)
+        ->call('load', notePayload(['key' => 'shared']))
+        ->call('load', ['component' => 'tags.tag-edit', 'action' => 'openTagModal', 'key' => 'shared'])
+        ->assertDispatched('wire-modals:rejected');
+});
+
+it('keeps keys apart that differ only in a separator', function () {
+    $html = Livewire::test(Host::class)
+        ->call('load', notePayload(['key' => 'a.b', 'id' => 1]))
+        ->call('load', notePayload(['key' => 'a:b', 'id' => 2]))
+        ->html();
+
+    preg_match_all('/wire:key="(wire-modals-a[^"]+)"/', $html, $matches);
+
+    expect(array_unique($matches[1]))->toHaveCount(2);
+});
+
+it('refuses arguments that are not an array', function (mixed $payload) {
+    $host = Livewire::test(Host::class)->call('load', $payload)->assertDispatched('wire-modals:rejected');
+
+    expect($host->get('components'))->toBe([]);
+})->with(['text', 7, true, null]);
+
+it('ignores an unmount key that is not a string', function () {
+    $host = Livewire::test(Host::class)->call('load', notePayload())->call('unmount', ['notes.note-edit']);
+
+    expect($host->get('components'))->toHaveCount(1);
+});
+
+it('tells the browser why it refused only in debug mode', function () {
+    config()->set('app.debug', false);
+
+    Log::shouldReceive('warning')->twice()->withArgs(fn (string $message): bool => str_contains($message, 'plain') || str_contains($message, 'missing'));
+
+    foreach (['plain', 'missing'] as $component) {
+        Livewire::test(Host::class)->call('load', ['component' => $component, 'action' => 'openXModal'])
+            ->assertDispatched('wire-modals:rejected', source: $component, action: 'openXModal', reason: 'The request was refused.');
+    }
+});
+
+it('does not offer the legacy methods while legacy mode is off', function (string $method) {
+    Livewire::test(Host::class)->call('load', notePayload())->call($method, component: 'notes.note-edit');
+})->with(['loadComponent', 'closeComponent'])->throws(MethodNotFoundException::class);
+
+it('mounts a single-file component by its own spelling only', function () {
+    app('livewire.finder')->addLocation(viewPath: __DIR__.'/../Fixtures/views');
+
+    Livewire::test(Host::class)->call('load', ['component' => 'single.quick-note', 'action' => 'openQuickModal'])
+        ->assertNotDispatched('wire-modals:rejected')
+        ->assertSee('Quick note');
+
+    $host = Livewire::test(Host::class)->call('load', ['component' => 'single.Quick-Note', 'action' => 'openQuickModal'])
+        ->assertDispatched('wire-modals:rejected');
+
+    expect($host->get('components'))->toBe([]);
 });

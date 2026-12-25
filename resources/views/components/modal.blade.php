@@ -1,20 +1,17 @@
-<div {{ $attributes->class(['modal', 'fade'])->merge([
+<div {{ $attributes->class(['modal', 'fade'])->merge(array_filter([
         'id' => $id,
+        'role' => 'dialog',
         'tabindex' => '-1',
         'aria-hidden' => 'true',
-        'aria-labelledby' => $id.'-title',
+        'aria-modal' => 'true',
+        'aria-labelledby' => $title && ! $attributes->has('aria-label') ? $id.'-title' : null,
         'data-bs-backdrop' => $backdropAttribute(),
         'data-bs-keyboard' => $keyboard ? 'true' : 'false',
-        'data-wire-modals-legacy' => $legacyEvents() ? 'true' : 'false',
-    ]) }}
+    ])) }}
     wire:ignore.self
     x-data="wireModalsModal"
     x-on:wire-modals:open.window="open"
-    x-on:wire-modals:close.window="close"
-    @if ($legacyEvents())
-    x-on:modal-open.camel.window="open"
-    x-on:modal-close.camel.window="close"
-    @endif>
+    x-on:wire-modals:close.window="close">
     <div class="{{ $dialogClasses() }}">
         <div class="modal-content">
             @if ($title || isset($button) || $closeButton)
@@ -27,7 +24,7 @@
                             <span {{ $button->attributes }}>{{ $button }}</span>
                         @endisset
                         @if ($closeButton)
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('wire-modals::modal.close') }}"></button>
                         @endif
                     </div>
                 </div>

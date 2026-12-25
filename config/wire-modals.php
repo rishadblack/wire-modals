@@ -96,7 +96,8 @@ return [
     | When a payload, component or action is refused the request is ignored
     | and a "wire-modals:rejected" browser event is dispatched. With
     | log_rejections on, a warning naming the component, the action and the
-    | reason is written to the log. Payload data is never logged.
+    | reason is written to the log. Payload data is never logged. The browser
+    | only receives the reason while app.debug is on.
     |
     */
 
@@ -109,14 +110,14 @@ return [
     |
     | For applications migrating from a hand-rolled loader. "events" makes the
     | host also answer the loadComponent / closeComponent Livewire events and
-    | makes modals also react to the modalOpen / modalClose browser events
-    | (and emit set-tab). "directive" also registers wire:load:component.
+    | lets "isConfirmed" through to actions (never proof of a confirmation).
+    | The historical browser names (wire:load:component, modalOpen, modalClose,
+    | set-tab) live in a script of their own: wire-modals-legacy.js.
     |
     */
 
     'legacy' => [
         'events' => false,
-        'directive' => false,
     ],
 
 ];

@@ -49,14 +49,19 @@ it('merges extra attributes onto the modal root', function () {
     expect($html)->toMatch('/class="(modal fade custom|custom modal fade)"/')->toContain('data-test="1"');
 });
 
-it('listens to the legacy browser events when legacy mode is on', function () {
-    config()->set('wire-modals.legacy.events', true);
+it('is named by its title only when it has one', function () {
+    expect(Blade::render('<x-wire-modals::modal id="M" title="T">x</x-wire-modals::modal>'))->toContain('aria-labelledby="M-title"')
+        ->and(Blade::render('<x-wire-modals::modal id="M">x</x-wire-modals::modal>'))->not->toContain('aria-labelledby')
+        ->and(Blade::render('<x-wire-modals::modal id="M" title="T" aria-label="Own">x</x-wire-modals::modal>'))->not->toContain('aria-labelledby');
+});
 
-    $html = Blade::render('<x-wire-modals::modal id="M">x</x-wire-modals::modal>');
+it('is a modal dialog with a translated close button', function () {
+    app()->setLocale('bn');
 
-    expect($html)->toContain('x-on:modal-open.camel.window="open"')
-        ->toContain('x-on:modal-close.camel.window="close"')
-        ->toContain('data-wire-modals-legacy="true"');
+    expect(Blade::render('<x-wire-modals::modal id="M">x</x-wire-modals::modal>'))
+        ->toContain('role="dialog"')
+        ->toContain('aria-modal="true"')
+        ->toContain('aria-label="বন্ধ করুন"');
 });
 
 it('uses config defaults for size, centered and scrollable', function () {

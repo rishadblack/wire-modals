@@ -86,11 +86,6 @@ class Modal extends Component
         return trim('modal-body '.($this->bodyClass ?? ''));
     }
 
-    public function legacyEvents(): bool
-    {
-        return (bool) config('wire-modals.legacy.events', false);
-    }
-
     public function render(): View
     {
         return view('wire-modals::components.modal');

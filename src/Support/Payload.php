@@ -9,8 +9,8 @@ use Rishadblack\WireModals\Exceptions\InvalidPayloadException;
  *
  * Both the host and the trait rebuild a Payload from raw client input before acting on
  * it, so every entry point applies the same rules. `toArray()` is the array an action
- * receives: `id`, `data`, `action`, `component`, `modal`, `key` (and `isConfirmed`
- * when a confirmation round-trip set it).
+ * receives: `id`, `data`, `action`, `component`, `modal`, `key`. In legacy mode it also
+ * keeps `isConfirmed`, which anybody can send: it is never proof that somebody confirmed.
  */
 final class Payload
 {
@@ -42,12 +42,14 @@ final class Payload
     /**
      * Build and validate a payload from untrusted input.
      *
-     * @param  array<string|int, mixed>  $raw
-     *
      * @throws InvalidPayloadException
      */
-    public static function fromClient(array $raw): self
+    public static function fromClient(mixed $raw): self
     {
+        if (! is_array($raw)) {
+            throw InvalidPayloadException::notAnArray();
+        }
+
         $component = self::stringValue($raw, 'component', 191);
 
         if ($component === null || $component === '') {
@@ -97,8 +99,18 @@ final class Payload
             data: $data,
             modal: $modal === '' ? null : $modal,
             key: $key,
-            confirmed: (bool) ($raw['isConfirmed'] ?? false),
+            confirmed: ! empty($raw['isConfirmed']) && config('wire-modals.legacy.events', false),
         );
+    }
+
+    /**
+     * The same payload under the registered name of its component.
+     */
+    public function withComponent(string $component): self
+    {
+        $key = $this->key === $this->component ? $component : $this->key;
+
+        return new self($component, $this->action, $this->id, $this->data, $this->modal, $key, $this->confirmed);
     }
 
     public function withAction(string $action): self
@@ -127,14 +139,6 @@ final class Payload
         }
 
         return $payload;
-    }
-
-    /**
-     * A DOM-safe version of the key, used for wire:key values.
-     */
-    public function slug(): string
-    {
-        return (string) preg_replace('/[^A-Za-z0-9_-]+/', '-', $this->key);
     }
 
     /**
