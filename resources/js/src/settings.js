@@ -2,36 +2,25 @@
  * Runtime settings are rendered as data attributes on the host root, so the browser layer
  * needs no inline script and works under a Content Security Policy.
  */
-const HOST_SELECTOR = '[data-wire-modals-host]';
-
 export function hostElement() {
-    return document.querySelector(HOST_SELECTOR);
+    return document.querySelector('[data-wire-modals-host]');
 }
 
-export function settings() {
-    const host = hostElement();
-
-    const exclusions = (host?.dataset.wireModalsDataExclusions ?? 'bs-,wire-modals-')
+export function dataExclusions() {
+    return (hostElement()?.dataset.wireModalsDataExclusions ?? 'bs-,wire-modals-')
         .split(',')
         .map((prefix) => prefix.trim())
         .filter((prefix) => prefix !== '');
-
-    return {
-        legacyEvents: host?.dataset.wireModalsLegacyEvents === 'true',
-        legacyDirective: host?.dataset.wireModalsLegacyDirective === 'true',
-        dataExclusions: exclusions,
-    };
 }
 
-/**
- * Livewire wraps dispatched payloads differently across versions: normalise to one object.
- */
-export function eventDetail(event) {
-    const detail = event?.detail;
+/** The host's wrapper around the mounted component that an element belongs to. */
+export function entryOf(element) {
+    return element.closest('[data-wire-modals-entry]');
+}
 
-    if (Array.isArray(detail)) {
-        return detail[0] ?? {};
-    }
+/** Livewire sends named event parameters as an object and positional ones as an array. */
+export function eventDetail(event) {
+    const detail = Array.isArray(event.detail) ? event.detail[0] : event.detail;
 
     return detail ?? {};
 }

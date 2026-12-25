@@ -1,6 +1,6 @@
 /**
  * Access to Bootstrap's Modal class. Applications that bundle Bootstrap under another name
- * can set `window.wireModals = { bootstrap: () => myBootstrap }` before this script runs.
+ * can set `window.wireModals = { bootstrap: () => myBootstrap }`.
  */
 let warned = false;
 
@@ -10,7 +10,7 @@ export function bootstrap() {
     if (!instance?.Modal) {
         if (!warned) {
             warned = true;
-            console.error('[wire-modals] Bootstrap 5 was not found on window.bootstrap. Import bootstrap before wire-modals.');
+            console.error('[wire-modals] Bootstrap 5 was not found on window.bootstrap, so no modal can open.');
         }
 
         return null;
