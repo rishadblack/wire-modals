@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Rishadblack\WireModals\Http\Livewire\Host;
+use Rishadblack\WireModals\Support\DirectCallGuard;
 
 class WireModalsServiceProvider extends ServiceProvider
 {
@@ -21,6 +22,8 @@ class WireModalsServiceProvider extends ServiceProvider
         Blade::componentNamespace('Rishadblack\\WireModals\\View\\Components', 'wire-modals');
 
         Livewire::component((string) config('wire-modals.host_component', 'wire-modals.host'), Host::class);
+
+        DirectCallGuard::register();
 
         if ($this->app->runningInConsole()) {
             $this->publishes([

@@ -2,6 +2,20 @@
 
 All notable changes to `rishadblack/wire-modals` are documented in this file.
 
+## 1.1.1 - Unreleased
+
+### Security
+
+- `authorizeModalAction()` was only asked when an action was started through a trigger. Actions are public methods, so
+  a crafted Livewire request could call them directly on a mounted component and skip the hook. It is now asked for
+  direct calls too. **Upgrade if you rely on this hook.** Checks inside the action itself were never affected.
+- When the hook refuses the action a component is mounted for, the component's markup is no longer sent.
+
+### Changed
+
+- The hook is therefore also asked when your own view calls an action, for example `wire:click="openOptionsModal"`.
+  `id` is then the first argument when that is a string or number, and the payload is refused when it does not validate.
+
 ## 1.1.0 - 2026-11-17
 
 ### Added

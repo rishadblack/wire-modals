@@ -39,6 +39,9 @@ trait WithModals
         // again instead of leaving an invisible instance in the host.
         if (! $this->runModalAction($wireModalsPayload)) {
             $this->closeComponent();
+
+            // Whoever may not run the action must not receive the component's markup either.
+            $this->skipRender('<div></div>');
         }
     }
 
